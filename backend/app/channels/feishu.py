@@ -97,7 +97,16 @@ class FeishuChannel(Channel):
             logger.error("Feishu channel requires app_id and app_secret")
             return
 
-        self._api_client = lark.Client.builder().app_id(app_id).app_secret(app_secret).build()
+        # Determine Lark/Feishu domain: default to international (open.larksuite.com).
+        # Set domain: "lark"/"larksuite"/"intl" for international, "feishu"/"cn" for China.
+        domain_name = self.config.get("domain", "lark")
+        if domain_name in ("feishu", "cn"):
+            domain = lark.FEISHU_DOMAIN
+        else:
+            domain = lark.LARK_DOMAIN
+        self._domain = domain
+
+        self._api_client = lark.Client.builder().app_id(app_id).app_secret(app_secret).domain(domain).build()
         self._main_loop = asyncio.get_event_loop()
 
         self._running = True
@@ -145,6 +154,7 @@ class FeishuChannel(Channel):
                 app_secret=app_secret,
                 event_handler=event_handler,
                 log_level=lark.LogLevel.INFO,
+                domain=self._domain,
             )
             ws_client.start()
         except Exception:

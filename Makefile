@@ -1,6 +1,6 @@
 # DeerFlow - Unified Development Environment
 
-.PHONY: help config config-upgrade check install dev dev-daemon start stop up down clean docker-init docker-start docker-stop docker-logs docker-logs-frontend docker-logs-gateway
+.PHONY: help config config-upgrade check install dev dev-daemon start stop up down clean docker-init docker-start docker-stop docker-logs docker-logs-frontend docker-logs-gateway allinone-build allinone-run allinone-stop allinone-logs
 
 PYTHON ?= python
 BASH ?= bash
@@ -26,6 +26,12 @@ help:
 	@echo "Docker Production Commands:"
 	@echo "  make up              - Build and start production Docker services (localhost:2026)"
 	@echo "  make down            - Stop and remove production Docker containers"
+	@echo ""
+	@echo "All-in-One Docker Image (single container with all services):"
+	@echo "  make allinone-build  - Build the all-in-one Docker image"
+	@echo "  make allinone-run    - Run the all-in-one container (localhost:2026)"
+	@echo "  make allinone-stop   - Stop and remove the all-in-one container"
+	@echo "  make allinone-logs   - View all-in-one container logs"
 	@echo ""
 	@echo "Docker Development Commands:"
 	@echo "  make docker-init     - Pull the sandbox image"
@@ -177,3 +183,39 @@ up:
 # Stop and remove production containers
 down:
 	@./scripts/deploy.sh down
+
+# ==========================================
+# All-in-One Docker Image Commands
+# ==========================================
+
+IMAGE_NAME ?= deer-flow
+IMAGE_TAG ?= latest
+CONTAINER_NAME ?= deer-flow
+
+# Build the all-in-one Docker image (all services in one container)
+allinone-build:
+	@echo "Building DeerFlow all-in-one Docker image..."
+	docker build -f docker/allinone/Dockerfile -t $(IMAGE_NAME):$(IMAGE_TAG) .
+
+# Run the all-in-one container (mount config.yaml and .env from host)
+allinone-run:
+	@echo "Starting DeerFlow all-in-one container..."
+	docker run -d -p 2026:2026 \
+		--name $(CONTAINER_NAME) \
+		-v $(PWD)/config.yaml:/app/backend/config.yaml:ro \
+		-v $(PWD)/.env:/app/.env:ro \
+		$(IMAGE_NAME):$(IMAGE_TAG)
+	@echo ""
+	@echo "  DeerFlow is starting at http://localhost:2026"
+	@echo "  Logs: docker logs -f $(CONTAINER_NAME)"
+	@echo "  Stop: make allinone-stop"
+
+# Stop and remove the all-in-one container
+allinone-stop:
+	@docker stop $(CONTAINER_NAME) 2>/dev/null || true
+	@docker rm $(CONTAINER_NAME) 2>/dev/null || true
+	@echo "DeerFlow container stopped"
+
+# View all-in-one container logs
+allinone-logs:
+	@docker logs -f $(CONTAINER_NAME)
